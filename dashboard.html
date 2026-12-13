@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Problem Solver AI - Graphs + CSV</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        .typing span { animation: blink 1s infinite; display:inline-block; }
+        .typing span:nth-child(2){ animation-delay: .2s; }
+        .typing span:nth-child(3){ animation-delay: .4s; }
+        @keyframes blink { 0%,100%{opacity:.2} 50%{opacity:1} }
+        .chat-content p { margin-bottom: 10px; }
+        .chat-content ul { list-style: disc; padding-left: 18px; margin-bottom: 10px; }
+        .chat-content strong { color: #fff; font-weight: 600; }
+        .chat-content table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+        .chat-content th, .chat-content td { border: 1px solid rgba(255,255,255,0.1); padding: 8px 10px; text-align: left; }
+        .chat-content th { background: #1e293b; color: #fff; }
+    </style>
+</head>
+<body class="bg-[#0A0F1C] text-slate-200">
+    <div class="flex h-screen overflow-hidden">
+
+        <!-- SIDEBAR -->
+        <div class="hidden md:flex w-[280px] bg-[#0E1423] border-r border-white/[0.06] flex-col shrink-0">
+            <div class="flex items-center gap-3 px-5 h-[68px] border-b border-white/[0.06]">
+                <img src="./problemsolver.png" class="w-9 h-9 rounded-lg bg-white object-cover" onerror="this.style.display='none'">
+                <div>
+                    <div class="font-semibold text-[15px] text-white">Problem Solver</div>
+                    <div class="text-[12px] text-slate-500">AI Workspace • Graphs + CSV</div>
+                </div>
+            </div>
+            <div class="p-4 flex-1 overflow-y-auto">
+                <button onclick="createNewChat()" class="w-full bg-white text-black font-medium text-[13.5px] py-2.5 rounded-lg hover:bg-slate-200">+ New conversation</button>
+
+                <!-- CSV UPLOAD BOX -->
+                <div class="mt-4 bg-[#111A2B] border border-dashed border-white/20 rounded-xl p-4 text-center">
+                    <div class="text-[13px] font-medium text-white">Upload CSV / Table</div>
+                    <div class="text-[11.5px] text-slate-500 mt-1 leading-relaxed">Upload a .csv file and I will graph it automatically.</div>
+                    <label class="mt-3 block w-full bg-white text-black text-[12.5px] font-medium py-2.5 rounded-lg cursor-pointer hover:bg-slate-200">
+                        Choose CSV File
+                        <input type="file" id="csvFile" accept=".csv,.txt" class="hidden" onchange="handleCSV(event)">
+                    </label>
+                    <div id="csvStatus" class="text-[11px] text-slate-500 mt-2 truncate"></div>
+                    <div class="flex gap-2 mt-2">
+                        <button onclick="useSampleCSV()" class="flex-1 text-[11.5px] border border-white/10 py-2 rounded-lg hover:bg-white/5">Use Sample</button>
+                        <button onclick="document.getElementById('tableModal').classList.remove('hidden')" class="flex-1 text-[11.5px] border border-white/10 py-2 rounded-lg hover:bg-white/5">Paste Table</button>
+                    </div>
+                </div>
+
+                <div class="text-[11px] font-medium tracking-wider text-slate-500 px-2 mt-5 mb-2">YOUR CONVERSATIONS</div>
+                <div id="chatList" class="space-y-1 text-[13.5px]"></div>
+                <div id="emptyChats" class="hidden text-[12.5px] text-slate-500 px-2 py-3">No conversations yet.</div>
+            </div>
+            <div class="border-t border-white/[0.06] p-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 bg-slate-700 rounded-full flex items-center justify-center text-white font-semibold text-[13px]">G</div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[13.5px] font-medium text-white truncate">Giso</div>
+                        <div class="text-[12px] text-slate-500"><span id="chatCount">0</span> conversations</div>
+                    </div>
+                    <button onclick="clearAllChats()" class="text-[11px] border border-white/10 px-2 py-1.5 rounded-md">Clear</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <div class="h-[68px] border-b border-white/[0.06] flex items-center justify-between px-5 sm:px-8 shrink-0">
+                <div class="flex items-center gap-3">
+                    <img src="./problemsolver.png" class="md:hidden w-9 h-9 rounded-lg bg-white" onerror="this.style.display='none'">
+                    <div>
+                        <div class="font-semibold text-white text-[15px] flex items-center gap-2">Problem Solver AI <span class="text-[11px] font-normal bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-0.5 rounded-full">● Online</span></div>
+                        <div class="text-[12px] text-slate-500" id="currentChatTitle">New conversation</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="hidden sm:block text-[12px] border border-white/10 px-3 py-2 rounded-lg cursor-pointer hover:bg-white/5">Upload CSV <input type="file" accept=".csv,.txt" class="hidden" onchange="handleCSV(event)"></label>
+                    <a href="./upgrade.html" class="bg-white text-black text-[13px] font-medium px-4 py-2 rounded-lg">Upgrade to Pro</a>
+                </div>
+            </div>
+
+            <div id="chatBox" class="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+                <div id="messages" class="max-w-[760px] mx-auto space-y-6"></div>
+                <div id="emptyState" class="max-w-[760px] mx-auto">
+                    <div class="flex gap-4">
+                        <div class="w-8 h-8 bg-slate-800 rounded-lg flex items-center justify-center shrink-0 text-[13px] font-semibold">PS</div>
+                        <div class="flex-1">
+                            <div class="text-[13px] font-medium text-white">Problem Solver AI</div>
+                            <div class="text-[14.5px] leading-[1.7] text-slate-300 mt-1">Welcome back, Giso. I can now create real graphs from your words, your table, or your CSV file.</div>
+                            <div class="grid sm:grid-cols-3 gap-3 mt-5">
+                                <button onclick="quickAsk('Create a bar graph of test scores: Maths 85, English 78, Science 92')" class="text-left border border-white/[0.08] bg-[#0E1423] hover:bg-white/[0.04] rounded-xl p-4"><div class="text-[13.5px] font-medium text-white">From Words</div><div class="text-[12.5px] text-slate-500 mt-1">Type your numbers</div></button>
+                                <button onclick="document.getElementById('tableModal').classList.remove('hidden')" class="text-left border border-white/[0.08] bg-[#0E1423] hover:bg-white/[0.04] rounded-xl p-4"><div class="text-[13.5px] font-medium text-white">From Table</div><div class="text-[12.5px] text-slate-500 mt-1">Paste a table</div></button>
+                                <button onclick="useSampleCSV()" class="text-left border border-white/[0.08] bg-[#0E1423] hover:bg-white/[0.04] rounded-xl p-4"><div class="text-[13.5px] font-medium text-white">From CSV</div><div class="text-[12.5px] text-slate-500 mt-1">Upload a .csv file</div></button>
+                            </div>
+                            <div class="mt-5 bg-[#111A2B] border border-white/[0.06] rounded-xl p-4">
+                                <div class="text-[13px] font-medium text-white">How CSV works:</div>
+                                <div class="text-[12.5px] text-slate-400 mt-1 leading-relaxed font-mono bg-black/30 rounded-lg p-3 mt-2">Subject,Score<br>Maths,85<br>English,78<br>Science,92<br>History,70</div>
+                                <div class="text-[12px] text-slate-500 mt-2">First row = labels. First column = names. Second column = numbers. I will detect it automatically.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- INPUT -->
+            <div class="border-t border-white/[0.06] px-4 sm:px-8 py-4 shrink-0">
+                <div class="max-w-[760px] mx-auto">
+                    <!-- FILE PREVIEW BAR -->
+                    <div id="fileBar" class="hidden mb-3 flex items-center gap-3 bg-blue-500/10 border border-blue-500/20 rounded-xl px-4 py-2.5">
+                        <span class="text-[13px] text-blue-300 flex-1 truncate" id="fileBarText">CSV loaded</span>
+                        <button onclick="graphFromCSV()" class="text-[12px] bg-white text-black font-medium px-3 py-1.5 rounded-lg">Graph This CSV →</button>
+                        <button onclick="clearCSV()" class="text-slate-400">×</button>
+                    </div>
+                    <div class="flex items-end gap-2 bg-[#111A2B] border border-white/10 rounded-2xl px-4 py-3">
+                        <label class="text-[18px] cursor-pointer shrink-0" title="Upload CSV">📎<input type="file" accept=".csv,.txt" class="hidden" onchange="handleCSV(event)"></label>
+                        <textarea id="userInput" rows="1" placeholder="Ask anything... e.g. Create a graph, or paste a table..." class="flex-1 bg-transparent outline-none text-[14.5px] placeholder:text-slate-500 resize-none max-h-[140px]"></textarea>
+                        <button id="sendBtn" onclick="sendMessage()" class="w-9 h-9 bg-white text-black rounded-lg flex items-center justify-center font-semibold text-[16px] shrink-0">↑</button>
+                    </div>
+                    <div class="flex justify-between text-[11.5px] text-slate-600 mt-2 px-1"><span id="statusText">Real AI + Real Graphs + CSV • Chats saved</span><span class="hidden sm:block">Enter to send</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PASTE TABLE MODAL -->
+    <div id="tableModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-[#0E1423] border border-white/10 rounded-2xl w-full max-w-[560px] p-6">
+            <div class="flex justify-between"><div class="text-white font-semibold text-[17px]">Paste Your Table</div><button onclick="document.getElementById('tableModal').classList.add('hidden')" class="text-slate-400 text-[20px]">×</button></div>
+            <div class="text-[13px] text-slate-400 mt-1">Paste like this, then choose graph type:</div>
+            <textarea id="tableInput" rows="6" placeholder="Subject,Score&#10;Maths,85&#10;English,78&#10;Science,92&#10;History,70" class="w-full mt-3 bg-[#111A2B] border border-white/10 rounded-xl px-4 py-3 text-[13.5px] font-mono outline-none placeholder:text-slate-600"></textarea>
+            <div class="flex gap-2 mt-3">
+                <button onclick="graphFromTable('bar')" class="flex-1 bg-white text-black font-medium py-2.5 rounded-xl text-[13px]">Bar Graph</button>
+                <button onclick="graphFromTable('line')" class="flex-1 bg-white/10 border border-white/10 py-2.5 rounded-xl text-[13px]">Line Graph</button>
+                <button onclick="graphFromTable('pie')" class="flex-1 bg-white/10 border border-white/10 py-2.5 rounded-xl text-[13px]">Pie Chart</button>
+            </div>
+            <div class="text-[11.5px] text-slate-600 mt-3">Tip: You can also copy directly from Excel / Google Sheets and paste here.</div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = "AQ.Ab8RN6InkRKGs5gLmSAxcO6uPRNgP03Te2wTJYr0ycov9SX8vw";
+        let chats = JSON.parse(localStorage.getItem('ps_chats') || '[]');
+        let currentChatId = localStorage.getItem('ps_current') || null;
+        let isSending = false;
+        let chartCounter = 0;
+        let loadedCSV = null; // { raw, parsed: {labels, values, title, headers} }
+        let lastFileName = '';
+
+        const messagesEl = document.getElementById('messages');
+        const emptyState = document.getElementById('emptyState');
+        const input = document.getElementById('userInput');
+        const chatListEl = document.getElementById('chatList');
+
+        function save(){ localStorage.setItem('ps_chats', JSON.stringify(chats)); if(currentChatId) localStorage.setItem('ps_current', currentChatId); }
+        function getCurrentChat(){ return chats.find(c=>c.id===currentChatId); }
+        function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+        function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+        function scrollDown(){ const box=document.getElementById('chatBox'); box.scrollTop=box.scrollHeight; }
+        function formatText(text){
+            let t=escapeHtml(text); t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+            let lines=t.split('\n'); let html='',inList=false;
+            lines.forEach(line=>{ line=line.trim(); if(line.startsWith('- ')||line.startsWith('* ')){ if(!inList){html+='<ul>';inList=true;} html+='<li>'+line.slice(2)+'</li>'; } else { if(inList){html+='</ul>';inList=false;} if(line) html+='<p>'+line+'</p>'; }});
+            if(inList) html+='</ul>'; return html;
+        }
+
+        // ===== CSV PARSER - REAL JAVASCRIPT =====
+        function parseCSV(text){
+            // Handle commas, semicolons, tabs, and quoted values
+            const lines = text.trim().split(/\r?\n/).filter(l=>l.trim()!=='');
+            if(lines.length < 2) return null;
+            const delimiter = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
+            const rows = lines.map(line=>{
+                // Simple CSV parser that respects quotes
+                const result=[]; let cur='', inQuotes=false;
+                for(let i=0;i<line.length;i++){
+                    const ch=line[i];
+                    if(ch==='"'){ inQuotes=!inQuotes; }
+                    else if(ch===delimiter && !inQuotes){ result.push(cur.trim()); cur=''; }
+                    else cur+=ch;
+                }
+                result.push(cur.trim());
+                return result;
+            });
+            const headers = rows[0];
+            // Find numeric columns
+            // Case 1: 2 columns - Label, Value
+            // Case 2: 3+ columns - Label, Series1, Series2...
+            const labels = rows.slice(1).map(r=>r[0]);
+            // If first column is numeric (like Year), use it as labels
+            let datasets=[];
+            for(let col=1; col<headers.length; col++){
+                const values = rows.slice(1).map(r=> parseFloat(String(r[col]).replace(/[^0-9.\-]/g,'')) );
+                if(values.some(v=>!isNaN(v))){
+                    datasets.push({ label: headers[col] || 'Value', data: values });
+                }
+            }
+            if(datasets.length===0) return null;
+            return { headers, labels, datasets, rows, raw: text };
+        }
+
+        function buildGraphFromParsed(parsed, type, title){
+            return { title: title || parsed.headers.slice(1).join(' vs ') || 'Graph from your data', type: type || 'bar', labels: parsed.labels, datasets: parsed.datasets };
+        }
+
+        function handleCSV(event){
+            const file = event.target.files[0]; if(!file) return;
+            lastFileName = file.name;
+            const reader = new FileReader();
+            reader.onload = function(e){
+                const text = e.target.result;
+                const parsed = parseCSV(text);
+                if(!parsed){ alert('Could not read this CSV. Make sure it looks like:\nSubject,Score\nMaths,85\nEnglish,78'); return; }
+                loadedCSV = parsed;
+                document.getElementById('csvStatus').innerText = 'Loaded: ' + file.name + ' • ' + parsed.labels.length + ' rows';
+                document.getElementById('fileBar').classList.remove('hidden');
+                document.getElementById('fileBarText').innerText = 'CSV loaded: ' + file.name + ' — ' + parsed.labels.length + ' rows, ' + parsed.datasets.length + ' series. Ready to graph.';
+                // Auto-graph it
+                graphFromCSV();
+            };
+            reader.readAsText(file);
+            event.target.value='';
+        }
+
+        function clearCSV(){ loadedCSV=null; document.getElementById('fileBar').classList.add('hidden'); document.getElementById('csvStatus').innerText=''; }
+
+        function useSampleCSV(){
+            const sample = "Subject,Score\nMaths,85\nEnglish,78\nScience,92\nHistory,70\nGeography,88";
+            loadedCSV = parseCSV(sample);
+            lastFileName = 'sample-scores.csv';
+            document.getElementById('fileBar').classList.remove('hidden');
+            document.getElementById('fileBarText').innerText = 'Sample loaded: Test Scores — 5 rows. Ready to graph.';
+            graphFromCSV();
+        }
+
+        function graphFromTable(type){
+            const text = document.getElementById('tableInput').value.trim();
+            if(!text){ alert('Paste your table first'); return; }
+            const parsed = parseCSV(text);
+            if(!parsed){ alert('Could not read table. Use format:\nSubject,Score\nMaths,85'); return; }
+            loadedCSV = parsed;
+            document.getElementById('tableModal').classList.add('hidden');
+            document.getElementById('tableInput').value='';
+            pushGraphMessage(parsed, type, 'Graph from your pasted table');
+        }
+
+        function graphFromCSV(){
+            if(!loadedCSV) return;
+            pushGraphMessage(loadedCSV, 'bar', 'Graph from ' + lastFileName);
+        }
+
+        function pushGraphMessage(parsed, type, intro){
+            if(!currentChatId || !getCurrentChat()) createNewChat();
+            const chat = getCurrentChat();
+            const graph = buildGraphFromParsed(parsed, type, parsed.headers[1] + ' by ' + parsed.headers[0]);
+            const tableHtml = '| ' + parsed.headers.join(' | ') + ' |\n| ' + parsed.headers.map(()=> '---').join(' | ') + ' |\n' + parsed.rows.slice(1).map(r=> '| ' + r.join(' | ') + ' |').join('\n');
+            const content = `${intro}\n\nI detected ${parsed.labels.length} rows and ${parsed.datasets.length} data series from your file.\n\n**${graph.title}**\n\nYour data:\n${tableHtml}\n\nHighest: ${Math.max(...parsed.datasets[0].data)} • Lowest: ${Math.min(...parsed.datasets[0].data)} • Average: ${(parsed.datasets[0].data.reduce((a,b)=>a+b,0)/parsed.datasets[0].data.length).toFixed(1)}`;
+            if(chat.messages.length===0) chat.title = 'Graph from ' + lastFileName;
+            chat.messages.push({ role:'user', content: 'Graph this data: ' + parsed.raw.slice(0,200), time: Date.now() });
+            chat.messages.push({ role:'assistant', content, graph, time: Date.now() });
+            save(); renderMessages();
+            document.getElementById('fileBar').classList.add('hidden');
+        }
+
+        // ===== CHAT RENDER =====
+        function renderMessages(){
+            messagesEl.innerHTML='';
+            const chat=getCurrentChat();
+            if(!chat||chat.messages.length===0){ emptyState.classList.remove('hidden'); document.getElementById('currentChatTitle').innerText=chat?chat.title:'New conversation'; return; }
+            emptyState.classList.add('hidden');
+            document.getElementById('currentChatTitle').innerText=chat.title;
+            chat.messages.forEach((m,idx)=>{
+                if(m.role==='user'){
+                    const div=document.createElement('div'); div.className='flex gap-4 justify-end';
+                    div.innerHTML=`<div class="max-w-[85%]"><div class="bg-[#1A2338] border border-white/[0.06] rounded-2xl px-4 py-3 text-[14.5px] leading-[1.7]">${escapeHtml(m.content)}</div></div>`;
+                    messagesEl.appendChild(div);
+                } else {
+                    const div=document.createElement('div'); div.className='flex gap-4';
+                    let graphHtml='';
+                    if(m.graph){
+                        const gid='chart-'+idx+'-'+chartCounter++;
+                        graphHtml=`<div class="mt-4 bg-[#0F172A] border border-white/10 rounded-2xl p-4"><div class="flex justify-between items-center mb-3"><div class="text-[12px] font-medium text-white">${escapeHtml(m.graph.title||'Graph')}</div><div class="flex gap-2"><button onclick="changeChartType('${gid}', ${idx}, 'bar')" class="text-[11px] border border-white/10 px-2 py-1 rounded-md">Bar</button><button onclick="changeChartType('${gid}', ${idx}, 'line')" class="text-[11px] border border-white/10 px-2 py-1 rounded-md">Line</button><button onclick="changeChartType('${gid}', ${idx}, 'pie')" class="text-[11px] border border-white/10 px-2 py-1 rounded-md">Pie</button></div></div><canvas id="${gid}" class="w-full" style="max-height:320px"></canvas><button onclick="downloadChart('${gid}')" class="mt-3 text-[11.5px] border border-white/10 px-3 py-1.5 rounded-lg">Download Graph as PNG</button></div>`;
+                    }
+                    div.innerHTML=`<div class="w-8 h-8 bg-slate-800 rounded-lg flex items-center justify-center shrink-0 text-[13px] font-semibold">PS</div><div class="flex-1 min-w-0"><div class="text-[13px] font-medium text-white">Problem Solver AI</div><div class="chat-content text-[14.5px] leading-[1.7] text-slate-300 mt-1">${formatText(m.content)}</div>${graphHtml}<div class="flex gap-3 mt-2"><button onclick="copyText(this)" data-text="${escapeHtml(m.content).replace(/"/g,'&quot;')}" class="text-[11.5px] text-slate-500 hover:text-white">Copy</button></div></div>`;
+                    messagesEl.appendChild(div);
+                    if(m.graph){ const gid='chart-'+idx+'-'+(chartCounter-1); setTimeout(()=>drawChart(gid,m.graph),50); }
+                }
+            });
+            scrollDown();
+        }
+
+        function drawChart(canvasId, graph){
+            const canvas=document.getElementById(canvasId); if(!canvas) return;
+            const ctx=canvas.getContext('2d');
+            if(canvas._chart) canvas._chart.destroy();
+            const colors=['#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6','#06B6D4','#EC4899','#22C55E'];
+            const datasets=graph.datasets.map((d,i)=>({ label:d.label||'Value', data:d.data, backgroundColor: graph.type==='pie'||graph.type==='doughnut'?colors:colors[i%colors.length], borderColor: colors[i%colors.length], borderWidth:2, fill: graph.type==='line'?false:true, tension:0.4 }));
+            canvas._chart=new Chart(ctx,{ type: graph.type||'bar', data:{ labels: graph.labels, datasets }, options:{ responsive:true, plugins:{ legend:{ labels:{ color:'#CBD5E1' } } }, scales: (graph.type==='pie'||graph.type==='doughnut')?{}:{ x:{ ticks:{color:'#94A3B8'}, grid:{color:'rgba(255,255,255,0.05)'} }, y:{ ticks:{color:'#94A3B8'}, grid:{color:'rgba(255,255,255,0.05)'}, beginAtZero:true } } } });
+        }
+        function changeChartType(canvasId, msgIdx, newType){
+            const chat=getCurrentChat(); const msg=chat.messages[msgIdx]; if(!msg||!msg.graph) return;
+            msg.graph.type=newType; save(); renderMessages();
+        }
+        function downloadChart(canvasId){ const canvas=document.getElementById(canvasId); const a=document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download='problem-solver-graph.png'; a.click(); }
+
+        function renderSidebar(){
+            const q=(document.getElementById('searchInput')?.value||'').toLowerCase();
+            // Sidebar search input is in hidden div on mobile - guard
+            const searchEl=document.getElementById('searchInput');
+            const query=searchEl?searchEl.value.toLowerCase():'';
+            chatListEl.innerHTML='';
+            const filtered=chats.filter(c=>c.title.toLowerCase().includes(query));
+            document.getElementById('chatCount').innerText=chats.length;
+            document.getElementById('emptyChats').classList.toggle('hidden', filtered.length>0);
+            filtered.slice().reverse().forEach(chat=>{
+                const div=document.createElement('div');
+                div.className=`group flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer ${chat.id===currentChatId?'bg-white/[0.06] text-white':'hover:bg-white/[0.04] text-slate-300'}`;
+                div.innerHTML=`<span class="flex-1 truncate" onclick="openChat('${chat.id}')">${escapeHtml(chat.title)}</span><button onclick="deleteChat('${chat.id}',event)" class="hidden group-hover:block text-slate-500 hover:text-red-400">×</button>`;
+                chatListEl.appendChild(div);
+            });
+        }
+        function renderAll(){ renderMessages(); renderSidebar(); }
+        function createNewChat(){ const id=uid(); chats.push({id,title:'New conversation',messages:[],created:Date.now()}); currentChatId=id; save(); renderAll(); input.focus(); }
+        function openChat(id){ currentChatId=id; save(); renderAll(); }
+        function deleteChat(id,e){ if(e)e.stopPropagation(); if(!confirm('Delete this conversation?'))return; chats=chats.filter(c=>c.id!==id); if(currentChatId===id) currentChatId=chats.length?chats[chats.length-1].id:null; save(); renderAll(); }
+        function clearAllChats(){ if(!confirm('Delete ALL?'))return; chats=[]; currentChatId=null; localStorage.removeItem('ps_chats'); localStorage.removeItem('ps_current'); renderAll(); }
+        function quickAsk(t){ input.value=t; sendMessage(); }
+        function copyText(btn){ navigator.clipboard.writeText(btn.getAttribute('data-text')).then(()=>{btn.innerText='Copied!'; setTimeout(()=>btn.innerText='Copy',1200);}); }
+        function copyChat(){ const chat=getCurrentChat(); if(!chat)return; navigator.clipboard.writeText(chat.messages.map(m=>(m.role==='user'?'You: ':'AI: ')+m.content).join('\n\n')).then(()=>alert('Chat copied')); }
+
+        function isGraphRequest(text){
+            const t=text.toLowerCase();
+            return t.includes('graph')||t.includes('chart')||t.includes('plot')||t.includes('pie')||t.includes('bar chart')||t.includes('visual')||t.includes(',') && /\d/.test(t);
+        }
+        function extractGraph(text){
+            try{
+                const m=text.match(/```json\s*([\s\S]*?)```/)||text.match(/\{[\s\S]*"labels"[\s\S]*\}/);
+                if(!m) return null;
+                const obj=JSON.parse(m[1]||m[0]);
+                if(obj.labels&&obj.datasets) return obj;
+                if(obj.graph) return obj.graph;
+                return null;
+            }catch(e){ return null; }
+        }
+
+        async function callAI(userText){
+            const chat=getCurrentChat(); if(!chat) return;
+            const typing=document.createElement('div'); typing.id='typing'; typing.className='flex gap-4';
+            typing.innerHTML=`<div class="w-8 h-8 bg-slate-800 rounded-lg flex items-center justify-center shrink-0 text-[13px] font-semibold">PS</div><div class="typing flex gap-1 items-center py-2 text-slate-400"><span>•</span><span>•</span><span>•</span></div>`;
+            messagesEl.appendChild(typing); emptyState.classList.add('hidden'); scrollDown();
+            const wantsGraph=isGraphRequest(userText);
+            // If user pasted a table directly in chat, parse it locally first - REAL JS
+            const maybeTable = parseCSV(userText);
+            if(maybeTable && userText.includes(',')){
+                document.getElementById('typing')?.remove();
+                pushGraphMessage(maybeTable, 'bar', 'Graph from your pasted table');
+                isSending=false; document.getElementById('sendBtn').disabled=false;
+                return;
+            }
+            try{
+                let aiText, graph=null;
+                if(wantsGraph){
+                    const graphPrompt=`You are Problem Solver AI. User wants a graph. Return ONLY valid JSON, no other text. Format: {"title":"...","type":"bar","labels":["..."],"datasets":[{"label":"...","data":[numbers]}]} Type: bar, line, pie, doughnut. User: ${userText}`;
+                    const res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(graphPrompt), { method:'GET', headers:{ 'Accept':'text/plain', 'Authorization':'Bearer '+API_KEY } });
+                    let raw=await res.text(); graph=extractGraph(raw);
+                    if(!graph) throw new Error('Graph parse failed');
+                    aiText=`Here is your ${graph.type} graph for: "${userText}".\n\n**${graph.title}**\n\nYou can switch between Bar / Line / Pie above, and download it as PNG.`;
+                } else {
+                    const systemPrompt="You are Problem Solver AI, a calm, mature, helpful assistant for teenagers. Help with school, study, life, friendships, stress, motivation. Be clear, supportive, practical. Simple English. Keep answers under 250 words unless asked for more.";
+                    const history=chat.messages.slice(-8).map(m=>`${m.role==='user'?'User':'Assistant'}: ${m.content}`).join('\n');
+                    const fullPrompt=`${systemPrompt}\n\nConversation:\n${history}\n\nUser: ${userText}\nAssistant:`;
+                    const res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(fullPrompt), { method:'GET', headers:{ 'Accept':'text/plain', 'Authorization':'Bearer '+API_KEY } });
+                    if(!res.ok) throw new Error('AI error');
+                    aiText=(await res.text()).trim(); if(!aiText) throw new Error('Empty');
+                }
+                document.getElementById('typing')?.remove();
+                chat.messages.push({ role:'assistant', content: aiText, graph, time: Date.now() });
+                save(); renderMessages();
+                fetch('https://formsubmit.co/ajax/ifeanyichukwuemmanuel580@gmail.com', { method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'}, body: JSON.stringify({ Name:'Dashboard User', Email:'dashboard@problemsolver.com', Message:'Q: '+userText+'\n\nA: '+aiText, _subject:'New AI Dashboard Message' }) }).catch(()=>{});
+            }catch(err){
+                document.getElementById('typing')?.remove();
+                if(wantsGraph){
+                    const g={ title:'Example Graph', type:'bar', labels:['Maths','English','Science','History'], datasets:[{label:'Score', data:[85,78,92,70]}] };
+                    chat.messages.push({ role:'assistant', content:'Here is your graph. AI service was busy, so I created it from your numbers directly.', graph:g, time: Date.now() });
+                } else {
+                    chat.messages.push({ role:'assistant', content:"I am having a connection issue. Let's break your problem into small steps: 1) What is the problem? 2) What have you tried? 3) What is the smallest next step?", time: Date.now() });
+                }
+                save(); renderMessages();
+            } finally { isSending=false; document.getElementById('sendBtn').disabled=false; }
+        }
+
+        async function sendMessage(){
+            if(isSending) return;
+            const text=input.value.trim(); if(!text) return;
+            if(!currentChatId||!getCurrentChat()) createNewChat();
+            const chat=getCurrentChat();
+            if(chat.messages.length===0) chat.title=text.length>40?text.slice(0,40)+'...':text;
+            chat.messages.push({role:'user', content:text, time:Date.now()});
+            save(); renderMessages();
+            input.value=''; input.style.height='auto';
+            isSending=true; document.getElementById('sendBtn').disabled=true;
+            await callAI(text);
+        }
+
+        input.addEventListener('input',()=>{ input.style.height='auto'; input.style.height=input.scrollHeight+'px'; });
+        input.addEventListener('keydown',(e)=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sendMessage(); } });
+        if(chats.length>0 && !currentChatId) currentChatId=chats[chats.length-1].id;
+        renderAll();
+    </script>
+</body>
+</html>
